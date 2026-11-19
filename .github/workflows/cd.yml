@@ -1,0 +1,138 @@
+name: CD - Deploy RAG Pipeline Evaluator to OKE
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types:
+      - completed
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  GHCR_IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/rag-pipeline-evaluator-code
+  OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: "True"
+  SUPPRESS_LABEL_WARNING: "True"
+
+jobs:
+  deploy:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1️⃣ Checkout the repo
+      - uses: actions/checkout@v4
+
+      # 2️⃣ Install Oracle Cloud Infrastructure (OCI) CLI
+      - name: Install OCI CLI
+        run: |
+          curl -L https://raw.githubusercontent.com/oracle/oci-cli/master/scripts/install/install.sh | bash -s -- --accept-all-defaults
+          echo "$HOME/bin" >> $GITHUB_PATH
+
+      # 3️⃣ Configure OCI
+      - name: Configure OCI
+        run: |
+          mkdir -p ~/.oci
+          # Prefer base64 secret to avoid multiline/format issues in PEM handling.
+          if [ -n "${{ secrets.OCI_PRIVATE_KEY_B64 }}" ]; then
+            printf '%s' "${{ secrets.OCI_PRIVATE_KEY_B64 }}" | base64 -d > ~/.oci/oci_api_key.pem
+          else
+            printf '%s\n' "${{ secrets.OCI_PRIVATE_KEY }}" > ~/.oci/oci_api_key.pem
+          fi
+
+          echo "[DEFAULT]" > ~/.oci/config
+          echo "user=${{ secrets.OCI_USER_OCID }}" >> ~/.oci/config
+          echo "fingerprint=${{ secrets.OCI_FINGERPRINT }}" >> ~/.oci/config
+          echo "tenancy=${{ secrets.OCI_TENANCY_OCID }}" >> ~/.oci/config
+          echo "region=${{ secrets.OCI_REGION }}" >> ~/.oci/config
+          echo "key_file=~/.oci/oci_api_key.pem" >> ~/.oci/config
+
+          chmod 600 ~/.oci/oci_api_key.pem
+          chmod 600 ~/.oci/config
+
+      - name: Validate OCI authentication
+        run: |
+          oci ce cluster get \
+            --cluster-id ${{ secrets.OKE_CLUSTER_OCID }} \
+            --region ${{ secrets.OCI_REGION }} > /dev/null
+
+      - name: Get kubeconfig
+        run: |
+          mkdir -p $HOME/.kube
+          oci ce cluster create-kubeconfig \
+            --cluster-id ${{ secrets.OKE_CLUSTER_OCID }} \
+            --file $HOME/.kube/config \
+            --region ${{ secrets.OCI_REGION }} \
+            --token-version 2.0.0 \
+            --kube-endpoint PUBLIC_ENDPOINT
+          chmod 600 $HOME/.kube/config
+      - name: Set KUBECONFIG environment
+        run: echo "KUBECONFIG=$HOME/.kube/config" >> $GITHUB_ENV
+
+      # 5️⃣ Verify cluster connectivity
+      - name: Verify cluster connectivity
+        run: |
+          kubectl get nodes
+          kubectl get namespaces
+
+      # 6️⃣ Create namespace if not exists
+      - name: Create namespace
+        run: kubectl create namespace rag-evaluator || echo "Namespace exists"
+
+      # 7️⃣ GHCR packages are public, so no pull secret is required
+
+      # 8️⃣ Resolve image tag from the CI run that triggered this workflow
+      - name: Resolve image tag
+        run: |
+          IMAGE_TAG=$(echo "${{ github.event.workflow_run.head_sha }}" | cut -c1-7)
+          echo "IMAGE_TAG=$IMAGE_TAG" >> $GITHUB_ENV
+          echo "Resolved image tag: $IMAGE_TAG"
+
+      # 9️⃣ Deploy Backend
+      - name: Deploy Backend
+        run: |
+          echo "Deploying backend with tag: $IMAGE_TAG"
+          echo "Full image: $GHCR_IMAGE_PREFIX/backend:$IMAGE_TAG"
+          kubectl delete deployment backend -n rag-evaluator --ignore-not-found=true
+          kubectl set image -f k8s/backend-deployment.yaml backend=$GHCR_IMAGE_PREFIX/backend:$IMAGE_TAG --local -o yaml | kubectl apply -n rag-evaluator -f -
+          kubectl apply -f k8s/backend-service.yaml -n rag-evaluator
+          kubectl rollout status deployment/backend -n rag-evaluator --timeout=300s || {
+            echo "=== Backend rollout failed - debugging ==="
+            kubectl get pods -n rag-evaluator -l component=backend
+            kubectl describe pods -n rag-evaluator -l component=backend
+            kubectl logs -n rag-evaluator -l component=backend --tail=50 || true
+            exit 1
+          }
+
+      # 🔟 Deploy Frontend
+      - name: Deploy Frontend
+        run: |
+          echo "Deploying frontend with tag: $IMAGE_TAG"
+          echo "Full image: $GHCR_IMAGE_PREFIX/frontend:$IMAGE_TAG"
+          kubectl delete deployment/frontend -n rag-evaluator --ignore-not-found=true
+          kubectl set image -f k8s/frontend-deployment.yaml frontend=$GHCR_IMAGE_PREFIX/frontend:$IMAGE_TAG --local -o yaml | kubectl apply -n rag-evaluator -f -
+          kubectl apply -f k8s/frontend-service.yaml -n rag-evaluator
+          kubectl rollout status deployment/frontend -n rag-evaluator --timeout=300s || {
+            echo "=== Frontend rollout failed - debugging ==="
+            kubectl get pods -n rag-evaluator -l component=frontend
+            kubectl describe pods -n rag-evaluator -l component=frontend
+            kubectl logs -n rag-evaluator -l component=frontend --tail=50 || true
+            exit 1
+          }
+
+      # 1️⃣2️⃣ Install NGINX Ingress Controller (if not exists)
+      - name: Install NGINX Ingress Controller
+        run: |
+          kubectl get namespace ingress-nginx || \
+          kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.9.1/deploy/static/provider/cloud/deploy.yaml
+          kubectl wait --namespace ingress-nginx \
+            --for=condition=ready pod \
+            --selector=app.kubernetes.io/component=controller \
+            --timeout=180s
+
+      # 1️⃣3️⃣ Apply ingress
+      - name: Apply ingress
+        run: |
+          kubectl apply -f k8s/ingress.yaml -n rag-evaluator
+          kubectl get ingress -n rag-evaluator

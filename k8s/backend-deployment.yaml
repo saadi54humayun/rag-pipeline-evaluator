@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  labels:
+    app: rag-evaluator
+    component: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rag-evaluator
+      component: backend
+  template:
+    metadata:
+      labels:
+        app: rag-evaluator
+        component: backend
+    spec:
+      containers:
+        - name: backend
+          image: ghcr.io/danyaalsadiq/rag-pipeline-evaluator-code/backend:latest
+          ports:
+            - containerPort: 8000
+          env:
+            - name: MONGO_URI
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secrets
+                  key: MONGO_URI
+            - name: DATABASE_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secrets
+                  key: DATABASE_NAME
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secrets
+                  key: GEMINI_API_KEY
+            - name: GEMINI_MODEL_NAME
+              value: "gemini-2.5-flash"
+            - name: SENDGRID_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secrets
+                  key: SENDGRID_API_KEY
+            - name: SENDGRID_FROM_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secrets
+                  key: SENDGRID_FROM_EMAIL
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secrets
+                  key: JWT_SECRET
+            - name: JWT_ALGORITHM
+              value: "HS256"
+            - name: ACCESS_TOKEN_EXPIRE_MINUTES
+              value: "60"
+            - name: OPENAI_MODEL_NAME
+              value: "gpt-4o-mini"
+            - name: ENVIRONMENT
+              value: "production"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
