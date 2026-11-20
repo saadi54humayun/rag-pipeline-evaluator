@@ -21,6 +21,25 @@ RAG Pipeline Evaluator helps examine two critical stages of a RAG system: **the 
 **Technology:** React · TypeScript · FastAPI · Python · MongoDB · Docker · Gemini · Groq
 
 
+
+## Academic Deliverables
+
+This project was developed as an undergraduate Final Year Project (FYP) at the **Lahore University of Management Sciences (LUMS)**, School of Science and Engineering, Class of 2026.
+
+The following academic deliverables document the research, system design, implementation, and evaluation of the RAG Pipeline Evaluator.
+
+| Document | Description |
+|----------|-------------|
+| 📄 **[Final Project Report](docs/academic/final-report.pdf)** | Comprehensive research report covering the problem statement, system architecture, evaluation methodology, implementation, testing, and conclusions. |
+| 🎓 **[Research Poster](docs/academic/research-poster.pdf)** | Visual overview of the research motivation, dual-evaluation pipeline, methodology, and key findings. |
+| 📋 **[Requirements Specification](docs/academic/requirements-specification.pdf)** | Formal software requirements, use cases, system diagrams, and design specifications. |
+| 🧪 **[AI Evaluation Test Cases](docs/academic/testing/ai-test-cases.xlsx)** | Test cases designed to evaluate retrieval and generation assessment functionality. |
+| ✅ **[Functional Test Cases](docs/academic/testing/functional-test-cases.xlsx)** | Test cases covering the application's functional requirements and workflows. |
+
+> **Note:** These documents represent the original collaborative FYP deliverables submitted during the undergraduate project. This repository is a separately maintained academic showcase edition and may contain subsequent improvements to the implementation, user interface, testing, and documentation.
+
+
+
 ## Platform Preview
 
 ![RAG Evaluator Dashboard](docs/assets/dashboard.png)
