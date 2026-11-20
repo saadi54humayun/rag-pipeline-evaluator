@@ -18,9 +18,17 @@ services:
       - DATABASE_NAME=${DATABASE_NAME:-rag_evaluator}
       # API Keys
       - GEMINI_API_KEY=${GEMINI_API_KEY}
+      # Keep retrieval and generation evaluation models independently configurable.
+      - GEMINI_MODEL_NAME=${GEMINI_MODEL_NAME:-gemini-2.5-flash}
+      - GENERATION_GEMINI_MODEL_NAME=${GENERATION_GEMINI_MODEL_NAME:-gemini-3.5-flash-lite}
       - GROQ_API_KEY=${GROQ_API_KEY}
-      - SENDGRID_API_KEY=${SENDGRID_API_KEY}
-      - SENDGRID_FROM_EMAIL=${SENDGRID_FROM_EMAIL:-noreply@ragevaluator.com}
+      # SMTP email delivery (set in the root .env used by Docker Compose)
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT:-465}
+      - SMTP_SECURE=${SMTP_SECURE:-true}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASS=${SMTP_PASS}
+      - MAIL_FROM=${MAIL_FROM}
       # JWT Configuration
       - JWT_SECRET=${JWT_SECRET}
       - JWT_ALGORITHM=${JWT_ALGORITHM:-HS256}
@@ -29,6 +37,7 @@ services:
       - ENVIRONMENT=${ENVIRONMENT:-production}
       # Hybrid RAG API (your local rag_api.py)
       - HYBRID_RAG_URL=${HYBRID_RAG_URL:-http://host.docker.internal:8001}
+
     restart: unless-stopped
     networks:
       - rag-network

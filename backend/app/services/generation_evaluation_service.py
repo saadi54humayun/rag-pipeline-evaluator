@@ -4,6 +4,7 @@ import re
 import logging
 from typing import Dict, List, Any, Optional
 from app.utils.cost_estimator import CostTracker
+from app.config.settings import settings
 from app.schemas.rubrics import RubricCategory
 from app.utils.input_sanitization import (
     sanitize_query,
@@ -38,6 +39,7 @@ class RAGEvaluationService:
     
     def __init__(self):
         """Initialize the RAG evaluation service"""
+        self.gemini_model_name = settings.generation_gemini_model_name
         self._configure_api()
     
     def _configure_api(self):
@@ -116,12 +118,12 @@ Respond with ONLY a JSON object containing a single key "facts" whose value is a
 
         try:
             model = genai.GenerativeModel(
-                "gemini-2.5-flash-lite",
+                self.gemini_model_name,
                 generation_config={"response_mime_type": "application/json"}
             )
             response = model.generate_content(prompt)
             if cost_tracker:
-                cost_tracker.add_gemini_usage(response, "gemini-2.5-flash-lite", "atomic_facts_decomposition")
+                cost_tracker.add_gemini_usage(response, self.gemini_model_name, "atomic_facts_decomposition")
             
             raw_text = response.text.strip()
             parsed = json.loads(raw_text)
@@ -401,7 +403,7 @@ JSON: {{"facts": ["fact 1", "fact 2"]}}"""
                 }
             
             # 4. Set up the Gemini model
-            model_name = "gemini-2.5-flash-lite"
+            model_name = self.gemini_model_name
             model = genai.GenerativeModel(
                 model_name,
                 generation_config={"response_mime_type": "application/json"}  # Enforce JSON output!

@@ -406,7 +406,7 @@ export default function GenerationEvaluation() {
   };
 
   return (
-    <div className="home-container">
+    <div className="home-container evaluation-workspace generation-workspace">
       <div className="home-content">
         {/* Account Settings and Logout Buttons - Top Right */}
         <div className="account-actions">

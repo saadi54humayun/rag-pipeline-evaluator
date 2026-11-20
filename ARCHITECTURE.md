@@ -136,7 +136,7 @@ This evaluator measures both:
 | | google-generativeai SDK | Python client for Gemini |
 | **Auth** | JWT (python-jose) | Token-based authentication |
 | | bcrypt | Password hashing |
-| | SendGrid | Email delivery for OTP verification |
+| | Gmail SMTP | Email delivery for OTP verification |
 | **DevOps** | Docker + Docker Compose | Containerized deployment |
 | | Nginx | Static file server + reverse proxy for frontend |
 | | SonarCloud | Code quality scanning |
@@ -248,7 +248,7 @@ The app uses **JWT (JSON Web Token)** authentication:
        │  {name, email, password} │                          │
        │─────────────────────────→│                          │
        │                          │  Generate 6-digit OTP    │
-       │                          │  Send via SendGrid email │
+       │                          │  Send via Gmail SMTP     │
        │  ← OTP email             │                          │
        │                          │                          │
        │  POST /auth/verify-otp   │                          │
@@ -784,8 +784,12 @@ Create a `.env` file in `backend/` (see `.env.example`):
 | `JWT_SECRET` | Yes | Secret key for signing JWT tokens — must be long and random |
 | `GEMINI_API_KEY` | Yes | Google Gemini API key — powers all LLM evaluation |
 | `GEMINI_MODEL_NAME` | No | Model to use (default: `gemini-pro`) |
-| `SENDGRID_API_KEY` | For email | SendGrid API key for OTP emails |
-| `SENDGRID_FROM_EMAIL` | For email | Sender email address |
+| `SMTP_HOST` | For email | SMTP hostname (for Gmail: `smtp.gmail.com`) |
+| `SMTP_PORT` | For email | SMTP-over-SSL port (`465`) |
+| `SMTP_SECURE` | For email | Enable implicit TLS (`true`) |
+| `SMTP_USER` | For email | Gmail address used to authenticate |
+| `SMTP_PASS` | For email | Google App Password |
+| `MAIL_FROM` | For email | Sender display name and email address |
 | `HYBRID_RAG_URL` | For hybrid RAG | URL of local hybrid RAG API (default: `http://localhost:8001`) |
 | `DEBUG` | No | Enable debug mode (default: `false`) |
 

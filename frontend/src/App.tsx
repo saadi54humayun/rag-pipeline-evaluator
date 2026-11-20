@@ -10,6 +10,7 @@ import MyReports from './pages/MyReports.tsx'
 import SystemLogs from './pages/SystemLogs.tsx'
 import UserManagement from './pages/UserManagement.tsx'
 import TestEvaluation from './pages/TestEvaluation.tsx'
+import AppShell from './components/AppShell.tsx'
 // import ABTesting from './pages/ABTesting.tsx'
 import { RequestResetPassword, ResetPassword } from './pages/ResetPassword.tsx'
 import { BrowserRouter as Router, Routes, Route} from 'react-router-dom';
@@ -23,14 +24,16 @@ function App() {
         <Route path = "/" element={<Welcome/>}/>
         <Route path = "/register" element={<Signup/>}/>
         <Route path = "/login" element={<Login/>}/>
-        <Route path = "/home" element={<Home/>}/>
-        <Route path = "/generation-evaluation" element={<GenerationEvaluation/>}/>
-        <Route path = "/retrieval-evaluation" element={<RetrievalEvaluation/>}/>
-        <Route path = "/test-evaluation" element={<TestEvaluation/>}/>
-        <Route path = "/my-reports" element={<MyReports/>}/>
-        <Route path = "/account-settings" element={<AccountSettings/>}/>
-        <Route path = "/system-logs" element={<SystemLogs/>}/>
-        <Route path = "/user-management" element={<UserManagement/>}/>
+        <Route element={<AppShell/>}>
+          <Route path = "/home" element={<Home/>}/>
+          <Route path = "/generation-evaluation" element={<GenerationEvaluation/>}/>
+          <Route path = "/retrieval-evaluation" element={<RetrievalEvaluation/>}/>
+          <Route path = "/test-evaluation" element={<TestEvaluation/>}/>
+          <Route path = "/my-reports" element={<MyReports/>}/>
+          <Route path = "/account-settings" element={<AccountSettings/>}/>
+          <Route path = "/system-logs" element={<SystemLogs/>}/>
+          <Route path = "/user-management" element={<UserManagement/>}/>
+        </Route>
         <Route path = "/request-reset-password" element={<RequestResetPassword/>}/>
         <Route path = "/reset-password" element={<ResetPassword/>}/>
 

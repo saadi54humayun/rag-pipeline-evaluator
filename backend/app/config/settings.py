@@ -17,13 +17,19 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 30
     reset_token_expire_minutes: int = 10
 
-    # Email Configuration
-    sendgrid_api_key: Optional[str] = None
-    sendgrid_from_email: Optional[str] = None
+    # Email Configuration (implicit TLS / SMTP-over-SSL)
+    smtp_host: Optional[str] = None
+    smtp_port: int = 465
+    smtp_secure: bool = True
+    smtp_user: Optional[str] = None
+    smtp_pass: Optional[str] = None
+    mail_from: Optional[str] = None
 
     # AI Configuration
     gemini_api_key: Optional[str] = None
+    # Retrieval uses GEMINI_MODEL_NAME; generation evaluation has an independent judge model.
     gemini_model_name: str = "gemini-2.5-flash"
+    generation_gemini_model_name: str = "gemini-3.5-flash-lite"
 
     # Groq Configuration (secondary LLM judge)
     groq_api_key: Optional[str] = None
@@ -39,7 +45,8 @@ class Settings(BaseSettings):
     cors_methods: list = ["*"]
     cors_headers: list = ["*"]
 
-    model_config = {"env_file": ".env", "case_sensitive": False}
+    # Ignore retired provider variables during a local configuration migration.
+    model_config = {"env_file": ".env", "case_sensitive": False, "extra": "ignore"}
 
 # Create global settings instance
 settings = Settings()

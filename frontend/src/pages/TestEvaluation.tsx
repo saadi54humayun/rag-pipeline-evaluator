@@ -116,7 +116,7 @@ export default function TestEvaluation() {
   const [generationLoading, setGenerationLoading] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [generationResult, setGenerationResult] = useState<any | null>(null);
-  const [bioragentAnswer, setBioragentAnswer] = useState<string>("");
+  const [generatedAnswer, setGeneratedAnswer] = useState<string>("");
 
   // Local RAG management state
   const [localRags, setLocalRags] = useState<any[]>([]);
@@ -135,9 +135,10 @@ export default function TestEvaluation() {
   };
 
   // RAG source selector
-  const [ragSource, setRagSource] = useState<string>("hybrid");
+  const [ragSource, setRagSource] = useState<string>("");
   const [hybridTopK, setHybridTopK] = useState<number>(5);
   const [hybridAlpha, setHybridAlpha] = useState<number>(0.6);
+  const ragSourceLabel = ragSource === "bioragent" ? "BioRAGent" : ragSource;
 
   // Rubric state
   const [rubricMode, setRubricMode] = useState<string>("default");
@@ -162,7 +163,13 @@ export default function TestEvaluation() {
       });
       if (response.ok) {
         const data = await response.json();
-        setLocalRags(data.rags || []);
+        const rags = data.rags || [];
+        setLocalRags(rags);
+        setRagSource((currentSource) => (
+          rags.some((rag: { name: string }) => rag.name === currentSource)
+            ? currentSource
+            : (rags[0]?.name || "")
+        ));
       }
     } catch (e) {
       console.warn("Failed to load local RAGs:", e);
@@ -193,7 +200,7 @@ export default function TestEvaluation() {
       const response = await fetch(`${apiBase}/api/v1/local-rag/${ragId}`, {
         method: "DELETE", headers: { "Authorization": `Bearer ${localStorage.getItem("token") ?? ""}` },
       });
-      if (response.ok) { await loadLocalRags(); if (ragSource === ragId) setRagSource("hybrid"); }
+      if (response.ok) { await loadLocalRags(); }
     } catch (e) { console.error("Failed to delete local RAG:", e); }
   };
 
@@ -275,17 +282,6 @@ export default function TestEvaluation() {
       "Authorization": token ? `Bearer ${token}` : "",
     };
 
-    if (ragSource === "hybrid") {
-      const r = await fetch(`${apiBase}/api/v1/retrieval/get-hybrid-rag-chunks`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ query: trimmedQuery, top_k: hybridTopK, alpha: hybridAlpha }),
-      });
-      if (!r.ok) throw new Error(`Hybrid RAG fetch failed: ${r.statusText}`);
-      const d = await r.json();
-      return { context: d.context || "", chunks: d.chunks || [] };
-    }
-
     if (ragSource === "bioragent") {
       // BioRAGent retrieval is performed server-side in /evaluate-retrieval.
       return { context: "", chunks: [] };
@@ -308,12 +304,13 @@ export default function TestEvaluation() {
     setRetrievedTopK([]);
     setGenerationResult(null);
     setGenerationLoading(false);
-    setBioragentAnswer("");
+    setGeneratedAnswer("");
     setAnnotations(new Map());
     setRecalculatedMetrics(null);
 
     const trimmed = query.trim();
     if (!trimmed) { setError("Please enter a query."); return; }
+    if (!ragSource) { setError("Add and select a RAG source before running a full evaluation."); return; }
 
     setLoading(true);
     try {
@@ -375,15 +372,7 @@ export default function TestEvaluation() {
 
   // Get answer from whichever RAG source is selected
   const getRAGAnswer = async (_context: string): Promise<string> => {
-    if (ragSource === "hybrid") {
-      const response = await fetch(`${apiBase}/api/v1/retrieval/get-hybrid-rag-answer`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${localStorage.getItem("token") ?? ""}` },
-        body: JSON.stringify({ query, top_k: hybridTopK, alpha: hybridAlpha }),
-      });
-      if (!response.ok) { const d = await response.json(); throw new Error(d.detail || "Failed to get Hybrid RAG answer"); }
-      return (await response.json()).llm_output;
-    } else if (ragSource === "bioragent") {
+    if (ragSource === "bioragent") {
       const response = await fetch(`${apiBase}/api/v1/retrieval/get-bioragent-answer`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${localStorage.getItem("token") ?? ""}` },
@@ -409,7 +398,7 @@ export default function TestEvaluation() {
     try {
       const ctx = retrievedTopK.join("\n");
       const answer = await getRAGAnswer(ctx);
-      setBioragentAnswer(answer);
+      setGeneratedAnswer(answer);
       const activeRubric = rubricMode !== "default" && rubricTemplates[rubricMode] ? rubricTemplates[rubricMode].categories : null;
       const token = localStorage.getItem("token");
       const requestBody: any = { query: query.trim(), context: ctx, llm_output: answer };
@@ -428,7 +417,7 @@ export default function TestEvaluation() {
   };
 
   return (
-    <div className="home-container">
+    <div className="home-container evaluation-workspace full-evaluation-workspace">
       <div className="home-content">
         <header>
           <h1>Test Evaluation</h1>
@@ -438,91 +427,30 @@ export default function TestEvaluation() {
 
         <section style={{ marginTop: 20 }}>
           {/* RAG Source Selector */}
-          <div style={{ marginBottom: 20, padding: 16, background: '#f0f4ff', borderRadius: 8, border: '1px solid #d0d9ff' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <span style={{ fontWeight: 600, fontSize: 14 }}>RAG Sources:</span>
-            </div>
-            
-            {/* Built-in RAG options */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 12, flexWrap: 'wrap' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                <input type="radio" name="ragSource" value="hybrid" checked={ragSource === "hybrid"} onChange={() => setRagSource("hybrid")} />
-                <span>Hybrid RAG (Local)</span>
-              </label>
-              {/* BioRAGent temporarily disabled
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                <input type="radio" name="ragSource" value="bioragent" checked={ragSource === "bioragent"} onChange={() => setRagSource("bioragent")} />
-                <span>BioRAGent</span>
-              </label>
-              */}
+          <div className="rag-source-config">
+            <div className="rag-source-config-heading">
+              <div><span className="eyebrow">LIVE PIPELINE</span><h3>Configured RAG source</h3><p>Select one of your registered RAG systems for this end-to-end evaluation.</p></div>
+              <button type="button" className="secondary-action" onClick={() => setShowAddLocalRagModal(true)}>+ Add RAG source</button>
             </div>
 
-            {/* Local RAG Sources */}
-            {localRags.length > 0 && (
-              <div style={{ marginBottom: 12, padding: 12, background: '#fff', borderRadius: 6, border: '1px solid #e0e0e0' }}>
-                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8, color: '#666' }}>Local RAGs:</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {localRags.map(rag => (
-                    <div key={rag.name} style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'space-between', padding: 8, background: '#fafafa', borderRadius: 4 }}>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', flex: 1 }}>
-                        <input type="radio" name="ragSource" value={rag.name} checked={ragSource === rag.name} onChange={() => setRagSource(rag.name)} />
-                        <span style={{ fontSize: 13 }}>
-                          {rag.name}
-                          {rag.description && <span style={{ fontSize: 11, color: '#888', marginLeft: 8 }}>({rag.description})</span>}
-                        </span>
-                      </label>
-                      <button 
-                        onClick={() => handleDeleteLocalRag(rag.name)}
-                        style={{ 
-                          background: '#ffebee', 
-                          border: '1px solid #ffcdd2', 
-                          color: '#c62828', 
-                          padding: '4px 8px', 
-                          borderRadius: 4, 
-                          cursor: 'pointer', 
-                          fontSize: 11,
-                          marginLeft: 8
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  ))}
-                </div>
+            {localRags.length > 0 ? (
+              <div className="configured-rag-list" role="radiogroup" aria-label="Configured RAG sources">
+                {localRags.map(rag => (
+                  <div key={rag.name} className={`configured-rag-row ${ragSource === rag.name ? "selected" : ""}`}>
+                    <label>
+                      <input type="radio" name="ragSource" value={rag.name} checked={ragSource === rag.name} onChange={() => setRagSource(rag.name)} />
+                      <span><strong>{rag.name}</strong><small>{rag.description || "Registered local RAG source"}</small></span>
+                    </label>
+                    <button type="button" className="delete-source-button" onClick={() => handleDeleteLocalRag(rag.name)}>Delete</button>
+                  </div>
+                ))}
               </div>
-            )}
+            ) : <div className="configured-rag-empty">No RAG source is configured. Add your local RAG API to run a full evaluation.</div>}
 
-            {/* Add Local RAG Button */}
-            <button 
-              onClick={() => setShowAddLocalRagModal(true)}
-              style={{ 
-                background: '#e3f2fd', 
-                border: '1px solid #bbdefb', 
-                color: '#1565c0', 
-                padding: '8px 12px', 
-                borderRadius: 6, 
-                cursor: 'pointer',
-                fontWeight: 500,
-                fontSize: 13,
-                marginBottom: 8
-              }}
-            >
-              + Add Local RAG
-            </button>
-
-            {/* Parameters for selected RAG */}
-            {(ragSource === "hybrid" || (ragSource !== "bioragent" && ragSource !== "hybrid")) && (
-              <div style={{ display: 'flex', gap: 16, marginTop: 12, flexWrap: 'wrap' }}>
-                <label style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  Top-K:
-                  <input type="number" min={1} max={20} value={hybridTopK} onChange={e => setHybridTopK(Number(e.target.value))}
-                    style={{ width: 56, padding: '2px 6px', borderRadius: 4, border: '1px solid #ccc' }} />
-                </label>
-                <label style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  Alpha (BM25 weight):
-                  <input type="number" min={0} max={1} step={0.1} value={hybridAlpha} onChange={e => setHybridAlpha(Number(e.target.value))}
-                    style={{ width: 64, padding: '2px 6px', borderRadius: 4, border: '1px solid #ccc' }} />
-                </label>
+            {ragSource && (
+              <div className="rag-tuning-controls">
+                <label>Top-K<input type="number" min={1} max={20} value={hybridTopK} onChange={e => setHybridTopK(Number(e.target.value))} /></label>
+                <label>Alpha <small>BM25 weight</small><input type="number" min={0} max={1} step={0.1} value={hybridAlpha} onChange={e => setHybridAlpha(Number(e.target.value))} /></label>
               </div>
             )}
           </div>
@@ -535,13 +463,13 @@ export default function TestEvaluation() {
           />
           {/* sample queries removed from UI as requested */}
 
-          {/* Context textarea — auto-filled for hybrid/local, manual for bioragent */}
+          {/* Context textarea — automatically fetched from the selected RAG unless supplied. */}
           <label style={{ display: "block", marginBottom: 8, marginTop: 12 }}>
             Retrieved Context:
             <textarea
               value={context}
               onChange={(e) => setContext(e.target.value)}
-              placeholder="Enter the retrieved chunks here, one per line... (auto-filled for Hybrid/Local RAG)"
+              placeholder="Optional: paste retrieved chunks to override the selected RAG's context."
               rows={6}
               style={{ width: "100%", padding: 8, marginTop: 4 }}
             />
@@ -557,7 +485,7 @@ export default function TestEvaluation() {
                 </button>
               )}
             </div>
-            <small style={{ color: '#888' }}>For Hybrid/Local RAG, context is auto-fetched if left empty.</small>
+            <small style={{ color: '#667085' }}>If left empty, context is fetched from the selected RAG source.</small>
           </label>
 
           <label style={{ display: "block", marginBottom: 8, marginTop: 12 }}>
@@ -598,8 +526,8 @@ export default function TestEvaluation() {
           </label>
 
           <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-            <button onClick={handleRetrievalEvaluation} disabled={loading} className="evaluation-card-button test">
-              {loading ? "Evaluating..." : `Run Test Evaluation (${ragSource === "hybrid" ? "Hybrid RAG" : ragSource === "bioragent" ? "BioRAGent" : ragSource})`}
+            <button onClick={handleRetrievalEvaluation} disabled={loading || !ragSource} className="evaluation-card-button test">
+              {loading ? "Evaluating..." : ragSource ? `Run Test Evaluation (${ragSourceLabel})` : "Configure a RAG source to continue"}
             </button>
           </div>
 
@@ -871,7 +799,7 @@ export default function TestEvaluation() {
             <div style={{ marginTop: 24, padding: 16, background: '#f9f9f9', borderRadius: 8, border: '1px solid #e0e0e0' }}>
               <h3>Generation Accuracy Evaluation</h3>
               <p style={{ color: '#666', fontSize: 14, marginBottom: 12 }}>
-                Evaluating how well {ragSource === "hybrid" ? "Hybrid RAG" : "BioRAGent"} generated an answer based on the retrieved context...
+                Evaluating how well {ragSourceLabel} generated an answer based on the retrieved context...
               </p>
 
               {/* Rubric selector */}
@@ -901,8 +829,10 @@ export default function TestEvaluation() {
               </div>
 
               {generationError && (
-                <div style={{ color: "#b00020", marginTop: 12, padding: 12, background: '#fff', borderRadius: 6 }}>
-                  {generationError}
+                <div role="alert" style={{ color: "#b00020", marginTop: 12, padding: 12, background: '#fff3f3', borderRadius: 6, border: '1px solid #ffcdd2' }}>
+                  <strong>Generation metrics unavailable.</strong>
+                  <div style={{ marginTop: 4 }}>{generationError}</div>
+                  <div style={{ marginTop: 6, fontSize: 12, color: '#666' }}>Retrieval results above remain available and were not changed.</div>
                 </div>
               )}
 
@@ -993,11 +923,11 @@ export default function TestEvaluation() {
                     )}
                   </div>
 
-                  {/* BioRAGent Answer Preview */}
+                  {/* Generated Answer Preview */}
                   <div style={{ marginBottom: 16, padding: 12, background: '#fff', borderRadius: 6 }}>
-                    <h4 style={{ marginTop: 0, marginBottom: 8 }}>{ragSource === "hybrid" ? "Hybrid RAG" : "BioRAGent"} Answer</h4>
+                    <h4 style={{ marginTop: 0, marginBottom: 8 }}>{ragSourceLabel} Answer</h4>
                     <div style={{ fontSize: 12, color: '#333', maxHeight: 120, overflow: 'auto', background: '#fafafa', padding: 8, borderRadius: 4, lineHeight: 1.5, textAlign: 'left' }}>
-                      {bioragentAnswer}
+                      {generatedAnswer}
                     </div>
                   </div>
 

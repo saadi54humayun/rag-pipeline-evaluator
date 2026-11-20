@@ -2,6 +2,7 @@ import os
 import logging
 import requests
 from typing import Optional, List, Dict, Any
+from app.utils.rag_response import extract_generated_answer
 
 logger = logging.getLogger(__name__)
 
@@ -68,12 +69,16 @@ def get_hybrid_rag_answer(query: str, top_k: int = 5, alpha: float = 0.6) -> Opt
         )
         response.raise_for_status()
         data = response.json()
+        answer, answer_error = extract_generated_answer(data)
+        if answer_error:
+            logger.error("Hybrid RAG /query failed: %s", answer_error)
+            return {"answer": "", "context": "", "chunks": [], "error": answer_error}
 
         chunks = data.get("context_chunks", [])
         context = "\n\n".join(c["chunk"] for c in chunks if c.get("chunk"))
 
         return {
-            "answer": data.get("answer") or "",  # guard against None value
+            "answer": answer,
             "context": context,
             "chunks": chunks,
             "error": "",

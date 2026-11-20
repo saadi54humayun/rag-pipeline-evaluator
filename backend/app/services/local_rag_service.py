@@ -5,6 +5,7 @@ import logging
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 from app.database.local_rag_repository import local_rag_repository
+from app.utils.rag_response import extract_generated_answer
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +50,7 @@ class LocalRAGService:
                 "error": f"Local RAG with name '{name}' already exists",
             }
 
-        base_url = f"http://localhost:{port}"
+        base_url = f"http://host.docker.internal:{port}"
         
         # Test connectivity with health check
         try:
@@ -303,6 +304,10 @@ class LocalRAGService:
             )
             response.raise_for_status()
             data = response.json()
+            answer, answer_error = extract_generated_answer(data)
+            if answer_error:
+                logger.error("Local RAG '%s' /query failed: %s", rag_id, answer_error)
+                return {"answer": "", "context": "", "chunks": [], "error": answer_error}
             
             chunks = data.get("context_chunks", [])
             context = "\n\n".join(
@@ -311,7 +316,7 @@ class LocalRAGService:
             )
             
             return {
-                "answer": data.get("answer") or "",
+                "answer": answer,
                 "context": context,
                 "chunks": chunks,
                 "error": ""

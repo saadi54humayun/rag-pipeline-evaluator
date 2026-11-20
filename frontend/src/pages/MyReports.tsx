@@ -247,7 +247,7 @@ export default function MyReports() {
   };
 
   return (
-    <div className="my-reports-container">
+    <div className="my-reports-container reports-workspace">
       <div className="my-reports-content">
         {/* Header with navigation */}
         <div className="reports-header">

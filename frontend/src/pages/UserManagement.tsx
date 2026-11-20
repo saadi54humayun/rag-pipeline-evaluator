@@ -314,7 +314,7 @@ const UserManagement: React.FC = () => {
   const totalPages = Math.ceil(total / usersPerPage);
 
   return (
-    <div className="user-management-container">
+    <div className="user-management-container user-management-workspace">
       {/* Header */}
       <div className="um-header">
         <h1>User Management</h1>

@@ -25,12 +25,6 @@ sys.modules.setdefault("google", MagicMock(generativeai=genai_mock))
 groq_mock = MagicMock()
 sys.modules.setdefault("groq", groq_mock)
 
-# Patch sendgrid
-sendgrid_mock = MagicMock()
-sys.modules.setdefault("sendgrid", sendgrid_mock)
-sys.modules.setdefault("sendgrid.helpers", MagicMock())
-sys.modules.setdefault("sendgrid.helpers.mail", MagicMock())
-
 # Patch selenium and all submodules used by bioragent_answers / bioragent_scrape
 _selenium_mock = MagicMock()
 sys.modules.setdefault("selenium", _selenium_mock)
@@ -52,7 +46,14 @@ os.environ.setdefault("GROQ_API_KEY", "test-groq-key")
 os.environ.setdefault("JWT_SECRET", "test-jwt-secret-for-testing-only")
 os.environ.setdefault("MONGO_URI", "mongodb://localhost:27017")
 os.environ.setdefault("DATABASE_NAME", "rag_evaluator_test")
-os.environ.setdefault("SENDGRID_API_KEY", "test-sendgrid-key")
+# Some developer shells use DEBUG=release; tests require a Pydantic boolean.
+os.environ["DEBUG"] = "false"
+os.environ.setdefault("SMTP_HOST", "smtp.gmail.com")
+os.environ.setdefault("SMTP_PORT", "465")
+os.environ.setdefault("SMTP_SECURE", "true")
+os.environ.setdefault("SMTP_USER", "test-sender@example.com")
+os.environ.setdefault("SMTP_PASS", "test-app-password")
+os.environ.setdefault("MAIL_FROM", "RAG Pipeline Evaluator <test-sender@example.com>")
 
 
 @pytest.fixture(scope="session")

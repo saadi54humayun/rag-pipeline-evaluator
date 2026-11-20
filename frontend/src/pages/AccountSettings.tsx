@@ -146,7 +146,7 @@ export default function AccountSettings() {
   };
 
   return (
-    <div className="account-settings-container">
+    <div className="account-settings-container settings-workspace">
       {/* Header with Logout Button */}
       <div className="settings-header">
         <h1 className="settings-title">Account Settings</h1>

@@ -2,9 +2,25 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import "../styling/Home.css";
 
+interface ReportSummary {
+  report_id: string;
+  report_name: string;
+  faithfulness_rate: number;
+  hallucination_rate: number;
+  created_at: string;
+}
+
+interface LocalRag {
+  name: string;
+  description?: string;
+  status?: string;
+}
+
 export default function Home() {
   const navigate = useNavigate();
-  const [bookmarkedReports, setBookmarkedReports] = useState<any[]>([]);
+  const [bookmarkedReports, setBookmarkedReports] = useState<ReportSummary[]>([]);
+  const [recentReports, setRecentReports] = useState<ReportSummary[]>([]);
+  const [localRags, setLocalRags] = useState<LocalRag[]>([]);
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
 
   const apiBase = import.meta.env.VITE_API_BASE || (((window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") && (window.location.port === "5173" || window.location.port === "4173")) ? "http://localhost:8000" : "");
@@ -39,6 +55,25 @@ export default function Home() {
     }
   };
 
+  const fetchWorkspaceOverview = async () => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+
+    try {
+      const [reportsResponse, ragsResponse] = await Promise.all([
+        fetch(`${apiBase}/api/v1/reports/my-reports?limit=4`, { headers: { "Authorization": `Bearer ${token}` } }),
+        fetch(`${apiBase}/api/v1/local-rag/list`, { headers: { "Authorization": `Bearer ${token}` } }),
+      ]);
+      if (reportsResponse.ok) setRecentReports(await reportsResponse.json());
+      if (ragsResponse.ok) {
+        const data = await ragsResponse.json();
+        setLocalRags(data.rags || []);
+      }
+    } catch (error) {
+      console.error("Error loading workspace overview:", error);
+    }
+  };
+
   // Check if user is admin
   const checkAdminStatus = () => {
     const token = localStorage.getItem("token");
@@ -59,11 +94,12 @@ export default function Home() {
   // Fetch bookmarked reports on component mount
   useEffect(() => {
     fetchBookmarkedReports();
+    fetchWorkspaceOverview();
     checkAdminStatus();
   }, []);
 
   return (
-    <div className="home-container">
+    <div className="home-container dashboard-page">
       <div className="home-content">
         {/* Account Settings and Logout Buttons - Top Right */}
         <div className="account-actions">
@@ -82,6 +118,19 @@ export default function Home() {
           <h1>Dashboard</h1>
           <p>Welcome to your RAG Evaluator workspace</p>
         </header>
+
+        <section className="workspace-summary" aria-label="Workspace overview">
+          <div className="summary-intro">
+            <p className="eyebrow">RESEARCH OVERVIEW</p>
+            <h2>Quality work, made inspectable.</h2>
+            <p>Run focused evaluations, trace evidence at claim level, and keep the reports that matter to your research.</p>
+          </div>
+          <div className="summary-stats">
+            <div><span>Recent reports</span><strong>{recentReports.length}</strong><small>available in this workspace</small></div>
+            <div><span>Pinned evidence</span><strong>{bookmarkedReports.length}</strong><small>reports marked for review</small></div>
+            <div><span>RAG sources</span><strong>{localRags.length}</strong><small>registered in this workspace</small></div>
+          </div>
+        </section>
 
         {/* Bookmarked Reports Section */}
         {bookmarkedReports.length > 0 && (
@@ -113,6 +162,29 @@ export default function Home() {
             </div>
           </section>
         )}
+
+        <section className="dashboard-split">
+          <div className="dashboard-panel">
+            <div className="panel-heading"><div><p className="eyebrow">LATEST WORK</p><h2>Recent reports</h2></div><button type="button" onClick={() => navigate("/my-reports")}>View all</button></div>
+            {recentReports.length > 0 ? (
+              <div className="recent-report-list">
+                {recentReports.map((report) => (
+                  <button key={report.report_id} type="button" className="recent-report-row" onClick={() => navigate("/my-reports")}>
+                    <span><strong>{report.report_name}</strong><small>{new Date(report.created_at).toLocaleDateString()}</small></span>
+                    <span className="report-rate"><strong>{(report.faithfulness_rate * 100).toFixed(0)}%</strong><small>faithful</small></span>
+                  </button>
+                ))}
+              </div>
+            ) : <div className="compact-empty-state">No saved reports yet. Run an evaluation to begin building your research record.</div>}
+          </div>
+          <div className="dashboard-panel">
+            <div className="panel-heading"><div><p className="eyebrow">PIPELINES</p><h2>Available RAG sources</h2></div><button type="button" onClick={() => navigate("/test-evaluation")}>Run evaluation</button></div>
+            <div className="rag-source-list">
+              {localRags.map((rag) => <div className="rag-source-row" key={rag.name}><span className={`source-dot ${rag.status === "unhealthy" ? "attention" : "ready"}`} /><span><strong>{rag.name}</strong><small>{rag.description || "Registered local RAG source"}</small></span></div>)}
+              {localRags.length === 0 && <div className="compact-empty-state">No RAG sources are configured yet. Add one from an evaluation workspace when you are ready to run a live evaluation.</div>}
+            </div>
+          </div>
+        </section>
 
         {/* Evaluation Type Selection */}
         <section className="evaluation-selection">

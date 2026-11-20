@@ -237,16 +237,6 @@ export default function RetrievalEvaluation() {
       "Content-Type": "application/json",
       "Authorization": token ? `Bearer ${token}` : "",
     };
-    if (ragSource === "hybrid") {
-      const r = await fetch(`${apiBase}/api/v1/retrieval/get-hybrid-rag-chunks`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ query: trimmedQuery, top_k: hybridTopK, alpha: hybridAlpha }),
-      });
-      if (!r.ok) throw new Error(`Hybrid RAG fetch failed: ${r.statusText}`);
-      const d = await r.json();
-      return { context: d.context || "", chunks: d.chunks || [] };
-    }
     if (ragSource === "bioragent") {
       // BioRAGent scraping happens server-side inside /evaluate-retrieval when
       // context is empty and rag_source === "bioragent". No client pre-fetch.
@@ -397,7 +387,7 @@ export default function RetrievalEvaluation() {
   };
 
   return (
-    <div className="home-container">
+    <div className="home-container evaluation-workspace retrieval-workspace">
       <div className="home-content">
         {/* Account Settings and Logout Buttons - Top Right */}
         <div className="account-actions">
@@ -431,73 +421,27 @@ export default function RetrievalEvaluation() {
           <h2>Enter Evaluation Details</h2>
 
           {/* RAG Source Selector */}
-          <div style={{ marginBottom: 20, padding: 16, background: '#f0f4ff', borderRadius: 8, border: '1px solid #d0d9ff' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <span style={{ fontWeight: 600, fontSize: 14 }}>RAG Sources:</span>
+          <div className="rag-source-config">
+            <div className="rag-source-config-heading">
+              <div><span className="eyebrow">CONTEXT INPUT</span><h3>Choose a source</h3><p>Paste retrieved evidence yourself, or select a RAG system you have registered.</p></div>
+              <button type="button" className="secondary-action" onClick={() => setShowAddLocalRagModal(true)}>+ Add RAG source</button>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 12, flexWrap: 'wrap' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                <input type="radio" name="rretrSource" value="manual" checked={ragSource === "manual"} onChange={() => setRagSource("manual")} />
-                <span>Manual (paste context below)</span>
-              </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                <input type="radio" name="rretrSource" value="hybrid" checked={ragSource === "hybrid"} onChange={() => setRagSource("hybrid")} />
-                <span>Hybrid RAG (Local)</span>
-              </label>
-              {/* BioRAGent temporarily disabled
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                <input type="radio" name="rretrSource" value="bioragent" checked={ragSource === "bioragent"} onChange={() => setRagSource("bioragent")} />
-                <span>BioRAGent</span>
-              </label>
-              */}
-            </div>
-
-            {localRags.length > 0 && (
-              <div style={{ marginBottom: 12, padding: 12, background: '#fff', borderRadius: 6, border: '1px solid #e0e0e0' }}>
-                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8, color: '#666' }}>Local RAGs:</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {localRags.map(rag => (
-                    <div key={rag.name} style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'space-between', padding: 8, background: '#fafafa', borderRadius: 4 }}>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', flex: 1 }}>
-                        <input type="radio" name="rretrSource" value={rag.name} checked={ragSource === rag.name} onChange={() => setRagSource(rag.name)} />
-                        <span style={{ fontSize: 13 }}>
-                          {rag.name}
-                          {rag.description && <span style={{ fontSize: 11, color: '#888', marginLeft: 8 }}>({rag.description})</span>}
-                        </span>
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteLocalRag(rag.name)}
-                        style={{ background: '#ffebee', border: '1px solid #ffcdd2', color: '#c62828', padding: '4px 8px', borderRadius: 4, cursor: 'pointer', fontSize: 11 }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  ))}
-                </div>
+            <div className="configured-rag-list" role="radiogroup" aria-label="Retrieval context source">
+              <div className={`configured-rag-row ${ragSource === "manual" ? "selected" : ""}`}>
+                <label><input type="radio" name="rretrSource" value="manual" checked={ragSource === "manual"} onChange={() => setRagSource("manual")} /><span><strong>Manual context</strong><small>Paste retrieved chunks below.</small></span></label>
               </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setShowAddLocalRagModal(true)}
-              style={{ background: '#e3f2fd', border: '1px solid #bbdefb', color: '#1565c0', padding: '8px 12px', borderRadius: 6, cursor: 'pointer', fontWeight: 500, fontSize: 13, marginBottom: 8 }}
-            >
-              + Add Local RAG
-            </button>
-
-            {(ragSource === "hybrid" || (ragSource !== "bioragent" && ragSource !== "hybrid" && ragSource !== "manual")) && (
-              <div style={{ display: 'flex', gap: 16, marginTop: 12, flexWrap: 'wrap' }}>
-                <label style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  Top-K:
-                  <input type="number" min={1} max={20} value={hybridTopK} onChange={e => setHybridTopK(Number(e.target.value))}
-                    style={{ width: 56, padding: '2px 6px', borderRadius: 4, border: '1px solid #ccc' }} />
-                </label>
-                <label style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  Alpha (BM25 weight):
-                  <input type="number" min={0} max={1} step={0.1} value={hybridAlpha} onChange={e => setHybridAlpha(Number(e.target.value))}
-                    style={{ width: 64, padding: '2px 6px', borderRadius: 4, border: '1px solid #ccc' }} />
-                </label>
+              {localRags.map(rag => (
+                <div key={rag.name} className={`configured-rag-row ${ragSource === rag.name ? "selected" : ""}`}>
+                  <label><input type="radio" name="rretrSource" value={rag.name} checked={ragSource === rag.name} onChange={() => setRagSource(rag.name)} /><span><strong>{rag.name}</strong><small>{rag.description || "Registered local RAG source"}</small></span></label>
+                  <button type="button" className="delete-source-button" onClick={() => handleDeleteLocalRag(rag.name)}>Delete</button>
+                </div>
+              ))}
+            </div>
+            {localRags.length === 0 && <div className="configured-rag-empty">No RAG sources are configured. You can still evaluate pasted context, or add a source for automatic retrieval.</div>}
+            {ragSource !== "manual" && ragSource !== "bioragent" && (
+              <div className="rag-tuning-controls">
+                <label>Top-K<input type="number" min={1} max={20} value={hybridTopK} onChange={e => setHybridTopK(Number(e.target.value))} /></label>
+                <label>Alpha <small>BM25 weight</small><input type="number" min={0} max={1} step={0.1} value={hybridAlpha} onChange={e => setHybridAlpha(Number(e.target.value))} /></label>
               </div>
             )}
           </div>

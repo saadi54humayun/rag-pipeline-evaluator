@@ -1,6 +1,8 @@
 import secrets
 import logging
-import requests
+import smtplib
+import ssl
+from email.message import EmailMessage
 from typing import Dict, Optional
 from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException, status
@@ -68,37 +70,44 @@ class AuthService:
             )
 
     def send_otp_email(self, email: str, otp: str, purpose: str = "verification") -> bool:
-        """Send OTP via email using SendGrid"""
-        if not settings.sendgrid_api_key:
-            logger.error("SENDGRID_API_KEY not configured")
+        """Deliver an OTP using SMTP-over-SSL without logging sensitive values."""
+        if not all((
+            settings.smtp_host,
+            settings.smtp_user,
+            settings.smtp_pass,
+            settings.mail_from,
+        )):
+            logger.error("SMTP email configuration is incomplete")
             return False
-        
+
+        if not settings.smtp_secure or settings.smtp_port != 465:
+            logger.error("SMTP must use implicit TLS on port 465")
+            return False
+
         try:
-            url = "https://api.sendgrid.com/v3/mail/send"
-            headers = {
-                "Authorization": f"Bearer {settings.sendgrid_api_key}",
-                "Content-Type": "application/json"
-            }
-            
             subject = "Email Verification" if purpose == "verification" else "Password Reset"
             content = f"Your OTP is: {otp}. Valid for 10 minutes."
-            
-            data = {
-                "personalizations": [{
-                    "to": [{"email": email}],
-                    "subject": subject
-                }],
-                "from": {"email": settings.sendgrid_from_email},
-                "content": [{
-                    "type": "text/plain",
-                    "value": content
-                }]
-            }
-            
-            response = requests.post(url, json=data, headers=headers)
-            return response.status_code == 202
-        except Exception as e:
-            logger.error(f"Failed to send email: {e}")
+
+            message = EmailMessage()
+            message["Subject"] = subject
+            message["From"] = settings.mail_from
+            message["To"] = email
+            message.set_content(content)
+
+            tls_context = ssl.create_default_context()
+            with smtplib.SMTP_SSL(
+                settings.smtp_host,
+                settings.smtp_port,
+                context=tls_context,
+                timeout=10,
+            ) as smtp:
+                smtp.login(settings.smtp_user, settings.smtp_pass)
+                smtp.send_message(message)
+            return True
+        except Exception:
+            # Exception strings can contain SMTP server responses; do not emit them
+            # because they may include sensitive message or authentication details.
+            logger.error("SMTP OTP email delivery failed")
             return False
     
     def register_user(self, user_data: UserSignupRequest) -> Dict[str, str]:

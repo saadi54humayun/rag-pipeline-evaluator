@@ -219,7 +219,7 @@ const SystemLogs: React.FC = () => {
   };
 
   return (
-    <div className="system-logs-container">
+    <div className="system-logs-container logs-workspace">
       <div className="logs-header">
         <h1>System Logs</h1>
         <button className="back-button" onClick={() => navigate('/home')}>

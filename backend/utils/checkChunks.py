@@ -13,7 +13,7 @@ from app.config.settings import settings
 def get_keywords_generic(client, query):
     """
     Pure Generic Logic:
-    1. Tries API (gemini-2.5-flash-lite).
+    1. Tries the configured Gemini API model.
     2. If API fails, falls back to simple English word extraction.
     No hardcoded topics.
     """
