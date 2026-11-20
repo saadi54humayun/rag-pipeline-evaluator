@@ -42,9 +42,9 @@ The following academic deliverables document the research, system design, implem
 
 ## Platform Preview
 
-![RAG Evaluator Dashboard](docs/assets/dashboard.png)
+![RAG Evaluator Dashboard](./assets/dashboard.png)
 
-![Evaluation Results](docs/assets/evaluation-results.png)
+![Evaluation Results](./assets/evaluation-results.png)
 
 
 ## Documentation
