@@ -30,8 +30,8 @@ The following academic deliverables document the research, system design, implem
 
 | Document | Description |
 |----------|-------------|
-| 📄 **[Final Project Report](docs/academic/final-report.pdf)** | Comprehensive research report covering the problem statement, system architecture, evaluation methodology, implementation, testing, and conclusions. |
-| 🎓 **[Research Poster](docs/academic/research-poster.pdf)** | Visual overview of the research motivation, dual-evaluation pipeline, methodology, and key findings. |
+| 📄 **[Final Project Report](academic/final-report.pdf)** | Comprehensive research report covering the problem statement, system architecture, evaluation methodology, implementation, testing, and conclusions. |
+| 🎓 **[Research Poster](academic/research-poster.pdf)** | Visual overview of the research motivation, dual-evaluation pipeline, methodology, and key findings. |
 | 📋 **[Requirements Specification](docs/academic/requirements-specification.pdf)** | Formal software requirements, use cases, system diagrams, and design specifications. |
 | 🧪 **[AI Evaluation Test Cases](docs/academic/testing/ai-test-cases.xlsx)** | Test cases designed to evaluate retrieval and generation assessment functionality. |
 | ✅ **[Functional Test Cases](docs/academic/testing/functional-test-cases.xlsx)** | Test cases covering the application's functional requirements and workflows. |
